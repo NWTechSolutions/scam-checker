@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scam Checker</title>
+<meta name="claude:search" content="A scam message checker. Paste a suspicious text, email or link to see warning signs in plain English, or pick what happened to get recovery steps.">
+<style>
+:root{--bg:#eef2f4;--card:#fff;--ink:#12263a;--mute:#4d6072;--line:#c5d0d8;--act:#1c5d99;--onact:#fff;--warn:#a8261b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1b26;--card:#182a3a;--ink:#e8eef3;--mute:#a7b8c6;--line:#355066;--act:#8cc4f2;--onact:#0f1b26;--warn:#ff9a8f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1b26;--card:#182a3a;--ink:#e8eef3;--mute:#a7b8c6;--line:#355066;--act:#8cc4f2;--onact:#0f1b26;--warn:#ff9a8f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:24px 16px}
+h1{font-size:2rem;line-height:1.15;margin:0 0 8px}h2{font-size:1.25rem;margin:32px 0 8px}
+p{margin:8px 0}.m{color:var(--mute)}
+textarea,select{width:100%;font:inherit;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:8px;padding:12px}
+button{width:100%;margin-top:8px;font:600 1rem system-ui,sans-serif;background:var(--act);color:var(--onact);border:0;border-radius:8px;padding:14px;cursor:pointer}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+#sout:not(:empty),#out:not(:empty){margin-top:16px;background:var(--card);border-radius:8px;padding:16px;border-left:8px solid var(--warn);overflow-wrap:anywhere}
+li{margin:6px 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Got a message that feels off?</h1>
+<p class="m">Paste it here. Don’t tap any links in it. If you can safely copy a button’s link, paste that too. Your text stays on your device.</p>
+<textarea id="t" rows="7" aria-label="Suspicious message" placeholder="Paste the text, email or link"></textarea>
+<button id="go">Check this message</button>
+<div id="out" aria-live="polite"></div>
+<h2>Is this website fake?</h2>
+<p class="m">Paste or type the address. The checker reads it but doesn’t visit the site.</p>
+<textarea id="u" rows="2" aria-label="Website address" placeholder="example.com"></textarea>
+<button id="site">Check this address</button>
+<div id="sout" aria-live="polite"></div>
+<h2>Already clicked, paid or shared something?</h2>
+<select id="w" aria-label="What happened">
+<option value="">Choose what happened</option>
+<option value="0">I sent money or card details</option>
+<option value="1">I gave out a password or code</option>
+<option value="2">I let someone into my computer or phone</option>
+<option value="3">I shared my Social Security number</option>
+</select>
+<ol id="steps"></ol>
+<p class="m" style="margin-top:32px">This is a screening aid. It can’t guarantee that a message or website is safe or fake.</p>
+<p><strong>Need help securing your business?</strong> Message Northwest Technical Solutions on Facebook.</p>
+</main>
+<script>
+const rules=[
+[/urgent|immediately|within \d+ (hours|minutes)|act now|final (notice|reminder|warning)|permanent(ly)? (loss|lose|delet)|avoid (losing|loss|deletion|suspension)|suspended|locked/i,"It rushes or threatens you","Pressure is meant to stop you from checking."],
+[/gift ?card|wire|bitcoin|crypto|zelle|cash ?app|western union/i,"It mentions a hard-to-reverse payment","Scammers often ask for these."],
+[/password|verification code|one[- ]time|\bpin\b|\bssn\b|social security|log ?in|sign ?in|verify your|verification/i,"It involves a password, code or identity check","Never share a code someone asks you for."],
+[/you('ve| have)? won|prize|free money|refund|guaranteed|earn \$/i,"It promises money or a prize","Unexpected rewards are a common hook."],
+[/bit\.ly|tinyurl|t\.co\/|https?:\/\/\d+\.\d+|\.(top|xyz|icu|click)\b|xn--/i,"It has a risky-looking link","Shortened or unusual addresses can hide where you’ll land."],
+[/don'?t tell|keep this (secret|between)|confidential/i,"It asks for secrecy","Talk to someone you trust first."],
+[/anydesk|teamviewer|remote access|call (us|this number)|tech support/i,"It pushes a call or remote access","Use a number you look up yourself."],
+[/toll|package|delivery|usps|\birs\b|your bank|paypal|amazon/i,"It names a company or agency often impersonated","Contact them through their official site or app."],
+[/dear (valued )?(customer|user|member|client|sir|account holder)/i,"It uses a generic greeting","It may have been sent to many people at once."],
+[/(click|tap) (on )?(the |this )?(button|link|here)/i,"It pushes you to click a button or link","Go to the official site or app yourself instead."],
+[/(verify|validate|restore|sync|connect)[^.\n]{0,40}wallet|wallet[^.\n]{0,40}(verif|suspend)|seed phrase|recovery phrase/i,"It targets your crypto wallet","Never enter a recovery phrase from an email link."],
+[/amazonaws\.com|\.web\.app|firebaseapp\.com|pages\.dev|workers\.dev|blob\.core\.windows\.net|github\.io|netlify\.app/i,"The link goes to a page on rented or free hosting","Anyone can put a page there."],
+[/\/ls\/click\?|sendgrid\.net|list-manage\.com/i,"The link is a redirect that hides the final page","You can’t tell from it where you’ll end up."],
+[/http:\/\//i,"The link isn’t encrypted","Don’t enter anything on a page without https."]];
+const brands=[[/trust ?wallet/i,"trustwallet.com"],[/binance/i,"binance.com"],[/paypal/i,"paypal.com"],[/amazon(?!aws)/i,"amazon.com"],[/usps/i,"usps.com"],[/microsoft/i,"microsoft.com"],[/netflix/i,"netflix.com"]];
+const out=document.getElementById("out");
+function add(p,tag,text){const e=document.createElement(tag);e.textContent=text;p.appendChild(e);return e}
+document.getElementById("go").onclick=()=>{
+const s=document.getElementById("t").value.replace(/’/g,"'").trim();out.textContent="";
+if(!s){add(out,"p","Paste a message first.");return}
+const words=s.replace(/https?:\/\/\S+/gi," ");
+const hit=rules.filter(r=>r[0].test(/^(It has a risky|The link)/.test(r[1])?s:words));
+const hosts=(s.match(/https?:\/\/[^\s/?#"'<>)]+/gi)||[]).map(u=>u.replace(/^https?:\/\//i,"").replace(/^.*@/,"").replace(/:\d+$/,"").replace(/\.$/,"").toLowerCase());
+const text=s.replace(/https?:\/\/\S+/gi," ");
+const named=brands.filter(b=>b[0].test(text));
+if(named.length&&hosts.some(h=>!named.some(b=>h===b[1]||h.endsWith("."+b[1]))))hit.push([0,"A link doesn’t match the company named","Check where it really goes before trusting it."]);
+add(out,"strong",hit.length&&hit.every(r=>/redirect|encrypted|to click/.test(r[1]))?"Low concern: only link or click wording was flagged":hit.length>2?"High risk: "+hit.length+" warning signs":hit.length?"Be careful: "+hit.length+" warning sign"+(hit.length>1?"s":""):"No common warning signs found");
+if(hit.length){const u=add(out,"ul","");hit.forEach(r=>add(u,"li",r[1]+". "+r[2]))}
+add(out,"p","This doesn’t prove a message is safe or fake. Check with the sender using contact details you find yourself.")};
+const box=document.getElementById("t");
+box.addEventListener("paste",e=>{
+const c=e.clipboardData;if(!c)return;
+const html=c.getData("text/html");if(!html)return;
+const links=[...new DOMParser().parseFromString(html,"text/html").querySelectorAll("a[href]")].map(a=>a.getAttribute("href")).filter(h=>/^https?:\/\//i.test(h));
+if(!links.length)return;
+e.preventDefault();
+const plain=c.getData("text/plain");
+const extra=[...new Set(links)].filter(h=>!plain.includes(h));
+box.setRangeText(plain+(extra.length?"\n\nLinks found in the message:\n"+extra.join("\n"):""),box.selectionStart,box.selectionEnd,"end");
+});
+document.getElementById("site").onclick=()=>{
+const o=document.getElementById("sout");o.textContent="";o.style.marginTop="16px";
+const v=document.getElementById("u").value.trim();
+let url;try{url=new URL(/^https?:\/\//i.test(v)?v:"https://"+v)}catch(e){}
+if(!url||/\s/.test(v)||!url.hostname.includes(".")){add(o,"p","Enter one website address, like example.com.");return}
+const h=url.hostname.replace(/\.$/,""),f=[];
+const norm=x=>x.replace(/-/g,"").replace(/0/g,"o").replace(/1/g,"l").replace(/rn/g,"m").replace(/vv/g,"w");
+const fake=brands.filter(b=>h!==b[1]&&!h.endsWith("."+b[1])&&norm(h.replace(/amazonaws/g,"")).includes(norm(b[1].split(".")[0])));
+if(fake.length)f.push("It uses or imitates a company name but isn’t "+fake.map(b=>b[1]).join(" or "));
+if(url.username)f.push("Text before the @ can disguise where it really goes");
+if(/^[\d.]+$/.test(h))f.push("It’s a bare number address instead of a name");
+if(/(^|\.)xn--/.test(h))f.push("It uses special characters that can imitate normal letters");
+if(/\.(top|xyz|icu|click|shop|zip|cfd|sbs)$/.test(h))f.push("Its ending is one to be extra careful with");
+if(/(amazonaws\.com|web\.app|firebaseapp\.com|pages\.dev|workers\.dev|windows\.net|github\.io|netlify\.app)$/.test(h))f.push("It’s on rented or free hosting, where anyone can put up a page");
+if(/^(bit\.ly|tinyurl\.com|t\.co|is\.gd)$/.test(h))f.push("It’s a shortened link that hides the destination");
+if((h.match(/-/g)||[]).length>1&&!/(^|\.)xn--/.test(h))f.push("It has several hyphens");
+if(/^http:/i.test(v))f.push("It isn’t encrypted");
+add(o,"p","This address goes to: "+h);
+add(o,"strong",f.length?"Warning signs: "+f.length:"No warning signs found in the address");
+if(f.length){const l=add(o,"ul","");f.forEach(x=>add(l,"li",x))}
+add(o,"p","A fake site can still pass this check. For banking or shopping, type the address you already know.")};
+const help=[
+["Call your bank or card company now, using the number on your card. Ask them to stop or reverse the payment.","For gift cards, call the card’s issuer and keep the receipt.","Report it at reportfraud.ftc.gov and ic3.gov."],
+["From a device you trust, change that password and any account that shares it.","Sign out of all other sessions and turn on two-factor login.","If it was a bank code, call the bank now."],
+["Disconnect from the internet.","From a different device, change your email and bank passwords and call your bank.","Remove the remote access app and have the device checked before using it again."],
+["Freeze your credit with Equifax, Experian and TransUnion. It’s free.","Make a recovery plan at identitytheft.gov."]];
+document.getElementById("w").onchange=e=>{const l=document.getElementById("steps");l.textContent="";(help[e.target.value]||[]).forEach(x=>add(l,"li",x))};
+</script>
+</body>
+</html>
